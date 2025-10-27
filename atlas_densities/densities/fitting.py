@@ -245,7 +245,6 @@ def compute_average_intensities(
     """
     region_count = len(hierarchy_info["brain_region"])
     data = np.full((region_count, len(gene_marker_volumes)), np.nan)
-    hierarchy_info = hierarchy_info.set_index("brain_region")
     result = pd.DataFrame(
         data=data,
         index=hierarchy_info.index,
