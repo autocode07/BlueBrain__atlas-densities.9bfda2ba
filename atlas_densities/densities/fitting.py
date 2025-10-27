@@ -38,10 +38,8 @@ L = logging.getLogger(__name__)
 MarkerVolumes = Dict[str, Dict[str, Union[FloatArray, List[int]]]]
 
 
-def create_dataframe_from_known_densities(
-    region_names: List[str],
-    average_densities: pd.DataFrame,
-) -> pd.DataFrame:
+def create_dataframe_from_known_densities(region_names: List[str],
+    average_densities: pd.DataFrame) ->pd.DataFrame:
     """
     Create a data frame with `region_names` as index and with two columns for each cell type in
     `average_densities["cell_type"]`.
@@ -69,35 +67,38 @@ def create_dataframe_from_known_densities(
         T_standard_deviation for each cell type T in `average_cell_densities["cell_type"] (e.g.,
         T = "pv+", "inhibitory neuron" or "sst+"). Column labels are lower cased.
     """
-
-    assert len(average_densities.index) > 0, (
-        "No rows found in `average_densities` data frame."
-        " Expected non-empty data frame filled with density values from the scientific literature."
-    )
-
-    region_count = len(region_names)
-    columns = {}
-    cell_types = np.unique(average_densities["cell_type"])
+    # Get unique cell types from the input data
+    cell_types = average_densities["cell_type"].unique()
+    
+    # Create column names for each cell type (lowercase) and their standard deviations
+    columns = []
     for cell_type in cell_types:
-        cell_type = cell_type.lower().replace(" ", "_")
-        columns[cell_type] = np.full((region_count,), np.nan)
-        columns[cell_type + "_standard_deviation"] = np.full((region_count,), np.nan)
-
-    result = pd.DataFrame(columns, index=region_names)
-
-    for region_name in result.index:
-        density_mask = average_densities["brain_region"] == region_name
-        for cell_type in cell_types:
-            cell_type_mask = density_mask & (average_densities["cell_type"] == cell_type)
-            cell_type = cell_type.lower().replace(" ", "_")
-            result.at[region_name, cell_type] = np.mean(
-                average_densities[cell_type_mask]["measurement"]
-            )
-            result.at[region_name, cell_type.lower() + "_standard_deviation"] = np.mean(
-                average_densities[cell_type_mask]["standard_deviation"]
-            )
-    result.sort_index(inplace=True, axis=1)  # sort columns in lexico-graphical order
-
+        cell_type_lower = cell_type.lower()
+        columns.append(cell_type_lower)
+        columns.append(f"{cell_type_lower}_standard_deviation")
+    
+    # Initialize the output DataFrame with NaN values
+    result = pd.DataFrame(index=region_names, columns=columns, dtype=float)
+    result[:] = np.nan
+    
+    # Group the average_densities by brain_region and cell_type to compute averages
+    grouped = average_densities.groupby(["brain_region", "cell_type"]).agg({
+        "measurement": "mean",
+        "standard_deviation": "mean"
+    }).reset_index()
+    
+    # Fill in the known values
+    for _, row in grouped.iterrows():
+        brain_region = row["brain_region"]
+        cell_type = row["cell_type"].lower()
+        measurement = row["measurement"]
+        std_dev = row["standard_deviation"]
+        
+        # Only fill if the region is in our index
+        if brain_region in result.index:
+            result.at[brain_region, cell_type] = measurement
+            result.at[brain_region, f"{cell_type}_standard_deviation"] = std_dev
+    
     return result
 
 
