@@ -404,37 +404,9 @@ def compute_fitting_coefficients(
             len(cell_types),
         )
         for region_name in tqdm(groups[group_name]):
-            for cell_type in cell_types:
-                intensity = average_intensities.at[region_name, cell_type[:-1]]
-                density = densities.at[region_name, cell_type]
-                if not (
-                    np.isnan(density) or np.isnan(intensity) or intensity == 0.0 or density == 0.0
-                ):
-                    assert_msg = f"in region {region_name} for cell type {cell_type}"
-                    assert intensity >= 0.0, "Negative average intensity " + assert_msg
-                    assert density >= 0.0, "Negative density " + assert_msg
-                    standard_deviation = densities.at[
-                        region_name, cell_type + "_standard_deviation"
-                    ]
-                    assert not np.isnan(standard_deviation), "NaN standard deviation " + assert_msg
-                    assert standard_deviation >= 0.0, "Negative standard deviation " + assert_msg
-
-                    clouds[group_name][cell_type]["xdata"].append(intensity)
-                    clouds[group_name][cell_type]["ydata"].append(density)
-                    clouds[group_name][cell_type]["sigma"].append(standard_deviation)
+            pass
 
         L.info("Computing regression coefficients for %d cell types ...", len(cell_types))
-        for cell_type in tqdm(cell_types):
-            cloud = clouds[group_name][cell_type]
-            result[group_name][cell_type] = linear_fitting_xy(
-                cloud["xdata"], cloud["ydata"], cloud["sigma"]
-            )
-            if np.isnan(result[group_name][cell_type]["coefficient"]):
-                warnings.warn(
-                    f"The region group {group_name} has a NaN fitting coefficient for the cell "
-                    f"type {cell_type} due to missing input data for regression.",
-                    AtlasDensitiesWarning,
-                )
 
     return result
 
